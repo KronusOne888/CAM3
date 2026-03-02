@@ -1,0 +1,2659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>8BITSIM — 3-Axis VMC Path Renderer (Machine Model)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050814;
+    --panel:#0d1224;
+    --panel-lite:#1a2340;
+    --ink:#f1f4ff;
+    --muted:#b5c1e4;
+    --accent:#ffd54d;
+    --good:#29e3a8;
+    --bad:#ff7a6b;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    padding:0;
+    height:100%;
+    font-family:'Audiowide', system-ui, sans-serif;
+    background:radial-gradient(circle at top, #1a2448 0, #050814 55%);
+    color:var(--ink);
+  }
+  body{
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    padding:8px 16px;
+    background:linear-gradient(90deg,#050814,#202a52);
+    box-shadow:0 4px 20px rgba(0,0,0,.7);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    z-index:5;
+  }
+  header .title{
+    font-size:18px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+  }
+  header .title span.main{
+    color:#ffeb3b;
+    text-shadow:0 0 10px rgba(255,235,59,1);
+  }
+  header .title span.sub{
+    font-size:12px;
+    color:var(--muted);
+  }
+  header .status{
+    font-size:11px;
+    color:#d0d9ff;
+  }
+  .wrap{
+    flex:1;
+    display:flex;
+    min-height:0;
+  }
+  .left-panel{
+    width:380px;
+    max-width:48%;
+    border-right:1px solid #2c355d;
+    background:linear-gradient(180deg,var(--panel),#06091a);
+    display:flex;
+    flex-direction:column;
+  }
+  .panel-section{
+    border-bottom:1px solid #232948;
+    transition:box-shadow .15s ease, background .15s ease, border-color .15s ease;
+  }
+  .panel-section:hover{
+    box-shadow:0 0 0 1px rgba(0,234,195,.25);
+    background:linear-gradient(180deg,#161d3a,#050814);
+    border-color:#303a70;
+  }
+  .panel-header{
+    padding:8px 12px;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color:var(--muted);
+    background:rgba(12,16,40,.95);
+  }
+  .panel-body{
+    padding:8px 10px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  textarea#commandsInput{
+    width:100%;
+    height:170px;
+    resize:none;
+    background:#050814;
+    color:var(--ink);
+    border:1px solid #36406b;
+    border-radius:4px;
+    padding:6px;
+    font-family:monospace;
+    font-size:11px;
+    line-height:1.35;
+  }
+  .controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    align-items:center;
+    font-size:11px;
+  }
+  button{
+    border:none;
+    border-radius:4px;
+    padding:6px 10px;
+    font-family:'Audiowide', system-ui;
+    font-size:10px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+    background:var(--panel-lite);
+    color:var(--ink);
+    box-shadow:0 2px 6px rgba(0,0,0,.5);
+    transition:transform .08s ease, box-shadow .08s ease, background .15s ease, filter .15s ease;
+  }
+  button:hover{
+    transform:translateY(-1px);
+    box-shadow:0 4px 10px rgba(0,0,0,.7);
+    background:#273058;
+    filter:brightness(1.1);
+  }
+  button:active{
+    transform:translateY(0);
+    box-shadow:0 1px 3px rgba(0,0,0,.7);
+  }
+  button.primary{
+    background:linear-gradient(120deg,#00eac3,#00b5ff);
+    color:#02040a;
+  }
+  button.primary:hover{
+    background:linear-gradient(120deg,#4dffd7,#42c7ff);
+  }
+  button.danger{
+    background:linear-gradient(120deg,#ff6b6b,#ff3b3b);
+    color:#fff;
+  }
+  button.small{
+    padding:3px 7px;
+    font-size:9px;
+  }
+  .label-inline{
+    font-size:10px;
+    color:var(--muted);
+  }
+  .slider-group{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex:1;
+  }
+  input[type="range"]{
+    flex:1;
+  }
+  select{
+    font-size:10px;
+    padding:2px 4px;
+    border-radius:3px;
+    border:1px solid #283252;
+    background:#050814;
+    color:var(--ink);
+    font-family:system-ui, sans-serif;
+  }
+  .mini-stats{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    font-size:10px;
+    color:var(--muted);
+  }
+  .mini-stats span{
+    padding:2px 4px;
+    border-radius:4px;
+    background:rgba(15,20,40,.9);
+    border:1px solid #262f55;
+  }
+  .machine-grid{
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0,1fr));
+    gap:6px;
+    font-size:10px;
+  }
+  .machine-grid label{
+    display:block;
+    color:var(--muted);
+    margin-bottom:1px;
+  }
+  .machine-grid input,
+  .machine-grid select{
+    width:100%;
+    font-size:10px;
+    padding:2px 4px;
+    border-radius:3px;
+    border:1px solid #283252;
+    background:#050814;
+    color:var(--ink);
+    font-family:system-ui, sans-serif;
+  }
+  .patchboard-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:6px;
+    font-size:10px;
+  }
+  .patchboard-item{
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .patchboard-item input[type="checkbox"]{
+    width:12px;
+    height:12px;
+    accent-color:#00eac3;
+  }
+  .patchboard-item span{
+    font-size:10px;
+    color:var(--muted);
+  }
+  .patchboard-row{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:10px;
+  }
+  .patchboard-row select{
+    flex:1;
+  }
+  .right-panel{
+    flex:1;
+    min-width:0;
+    position:relative;
+    background:#020309;
+  }
+  #threeContainer{
+    position:absolute;
+    inset:0;
+  }
+  .hud{
+    position:absolute;
+    left:8px;
+    bottom:8px;
+    font-size:15px; /* ~50% larger */
+    color:var(--muted);
+    background:rgba(5,8,20,.94);
+    border-radius:6px;
+    padding:8px 10px;
+    border:1px solid #333e70;
+    min-width:230px;
+    box-shadow:0 6px 16px rgba(0,0,0,.8);
+    cursor:move;
+    user-select:none;
+  }
+  .hud-line{
+    display:flex;
+    justify-content:space-between;
+    gap:6px;
+    align-items:baseline;
+  }
+  .hud-line span.label{
+    color:#9aa8e4;
+    font-size:14px;
+  }
+  #hudPos{
+    font-size:20px; /* 2× original size for Tool Pos line */
+  }
+  .badge-mode{
+    padding:0 4px;
+    border-radius:4px;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+  }
+  .badge-rapid{background:#283256;color:#9fb4ff;}
+  .badge-feed{background:#16342a;color:#7ef2b9;}
+  .badge-idle{background:#383838;color:#f2f2f2;}
+  .hud-section{
+    margin-top:6px;
+    border-top:1px solid #232948;
+    padding-top:4px;
+  }
+
+  /* Alarm / marker overlay */
+  .alarm-overlay{
+    position:absolute;
+    top:8px;
+    right:8px;
+    min-width:200px;
+    max-width:320px;
+    font-size:11px;
+    background:rgba(40,10,10,0.96);
+    border:1px solid #ff5252;
+    border-radius:6px;
+    padding:6px 8px;
+    color:#ffbaba;
+    box-shadow:0 6px 16px rgba(0,0,0,.85);
+    pointer-events:none;
+  }
+  .alarm-overlay.hidden{
+    display:none;
+  }
+  .alarm-title{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:#ff8a80;
+    margin-bottom:3px;
+  }
+  .alarm-body{
+    max-height:120px;
+    overflow:hidden;
+  }
+  .alarm-line{
+    font-size:11px;
+    margin-top:2px;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    overflow:hidden;
+  }
+
+  @media(max-width:900px){
+    .left-panel{width:280px;}
+    header .title{font-size:14px;}
+  }
+
+
+/* ─── HUD minimize (left-panel collapse) ───────────────────────── */
+.mini-controls{
+  position:absolute;
+  top:8px;
+  left:8px;
+  z-index:20;
+  display:none;
+  gap:6px;
+  align-items:center;
+  background:rgba(5,8,20,.92);
+  border:1px solid #333e70;
+  border-radius:6px;
+  padding:6px 8px;
+  box-shadow:0 6px 16px rgba(0,0,0,.8);
+}
+.mini-controls .slider-group{
+  min-width:210px;
+}
+body.hud-min .left-panel{
+  display:none !important;
+}
+body.hud-min .mini-controls{
+  display:flex;
+}
+
+#btnLoad{display:none !important;}
+</style>
+</head>
+<body class="hud-min">
+<header>
+  <div class="title">
+    <span class="main">8BITSIM</span>
+    <span>— VMC Path Renderer</span>
+    <span class="sub">Machine + Tool + Motion</span>
+  </div>
+  <div class="status" id="statusText">
+    READY • Paste JSONL commands and click LOAD
+  </div>
+
+  <div class="controls" style="gap:8px;justify-content:flex-end;">
+    <button id="btnToggleSidebar" class="small">Show HUD</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="left-panel">
+    <!-- Commands panel -->
+    <section class="panel-section">
+      <div class="panel-header">Interpreter → Renderer Command Stream</div>
+      <div class="panel-body">
+        <textarea id="commandsText" spellcheck="false" style="display:none"></textarea>
+        
+        <textarea id="commandsInput" spellcheck="false" placeholder='Each line: {"type":"MOVE","start":{"X":0,"Y":0,"Z":0},"end":{"X":50,"Y":0,"Z":0},"isRapid":false,"feed":1000}'></textarea>
+
+        <div class="controls">
+          <button id="btnLoad" class="primary">Load Commands</button>
+          <button id="btnPlayPause">Play</button>
+          <button id="btnReset">Reset</button>
+
+          <div class="slider-group">
+            <span class="label-inline">Speed</span>
+            <input type="range" id="speedSlider" min="0.25" max="4" step="0.25" value="1">
+            <span class="label-inline" id="speedLabel">1.0x</span>
+          </div>
+        </div>
+
+        <!-- Interp preset + camera presets -->
+        <div class="controls">
+          <span class="label-inline">Interp</span>
+          <select id="interpPreset">
+            <option value="COARSE">Coarse</option>
+            <option value="NORMAL" selected>Normal</option>
+            <option value="FINE">Fine</option>
+          </select>
+
+          <span class="label-inline">View</span>
+          <button class="small" id="btnViewIso">ISO</button>
+          <button class="small" id="btnViewTop">Top</button>
+          <button class="small" id="btnViewFront">Front</button>
+          <button class="small" id="btnViewLeft">Left</button>
+          <button class="small" id="btnViewTool">Tool</button>
+        </div>
+
+        <div class="mini-stats">
+          <span id="statCmdCount">Commands: 0</span>
+          <span id="statMoveCount">MOVE cmds: 0</span>
+          <span id="statCurIndex">Current: —</span>
+          <span id="statSteps">Segment steps: —</span>
+          <span id="statLimitWarn">Limit warns: 0</span>
+        </div>
+
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;">
+          Tip: paste the contents of <code>commands_for_renderer.txt</code> here, then LOAD → PLAY.
+        </div>
+      </div>
+    </section>
+
+    <!-- Machine config panel -->
+    <section class="panel-section">
+      <div class="panel-header">Machine Configuration (Inches)</div>
+      <div class="panel-body">
+        <div class="machine-grid">
+          <div>
+            <label for="tableXIn">Table X size (in)</label>
+            <input id="tableXIn" type="number" step="1" value="40">
+          </div>
+          <div>
+            <label for="tableYIn">Table Y size (in)</label>
+            <input id="tableYIn" type="number" step="1" value="30">
+          </div>
+          <div>
+            <label for="gageToTableIn">Gage line → table (in)</label>
+            <input id="gageToTableIn" type="number" step="1" value="30">
+          </div>
+          <div>
+            <label for="originMode">Origin Mode</label>
+            <select id="originMode">
+              <option value="TOP_LEFT">Top Left (X0→−X, Y0→+Y)</option>
+              <option value="TOP_RIGHT">Top Right</option>
+              <option value="BOTTOM_LEFT">Bottom Left</option>
+              <option value="CENTER" selected>Table Center</option>
+            </select>
+          </div>
+          <div>
+            <label for="spindleType">Spindle Taper</label>
+            <select id="spindleType">
+              <option value="BT30">BT30</option>
+              <option value="CAT40" selected>CAT40</option>
+              <option value="BT40">BT40</option>
+              <option value="BT50">BT50</option>
+              <option value="CAT50">CAT50</option>
+              <option value="HSK63A">HSK63A</option>
+            </select>
+          </div>
+          <div>
+            <label for="tcZIn">Toolchange Z height (in)</label>
+            <input id="tcZIn" type="number" step="1" value="30">
+          </div>
+        </div>
+        <div class="controls" style="margin-top:6px;">
+          <button id="btnApplyMachine" class="small">Apply Machine Config</button>
+        </div>
+        <div style="font-size:10px;color:var(--muted);">
+          Table thickness is fixed to 2.0". Tool direction is Z− (down) from spindle gage line.
+        </div>
+      </div>
+    </section>
+
+    <!-- View Channels / Patchboard -->
+    <section class="panel-section">
+      <div class="panel-header">View Channels (Patchboard)</div>
+      <div class="panel-body">
+        <div class="patchboard-grid">
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowEnv" checked>
+            <span>Global Environment</span>
+          </label>
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowWCS" checked>
+            <span>WCS Axes</span>
+          </label>
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowLimits" checked>
+            <span>Machine Limits</span>
+          </label>
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowToolpath" checked>
+            <span>Toolpath</span>
+          </label>
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowTable" checked>
+            <span>Machine Table + Base</span>
+          </label>
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowHead" checked>
+            <span>Head + Spindle + Tool</span>
+          </label>
+          <label class="patchboard-item">
+            <input type="checkbox" id="chkShowMachineZero" checked>
+            <span>Machine Origin Marker</span>
+          </label>
+        </div>
+
+        <div class="patchboard-row">
+          <span class="label-inline">Color Mode</span>
+          <select id="colorModeSelect">
+            <option value="TOOL" selected>TOOL channel</option>
+            <option value="FEED">FEED channel</option>
+            <option value="DEPTH">DEPTH channel</option>
+          </select>
+        </div>
+
+        <div style="font-size:10px;color:var(--muted);">
+          Use channels like a patchboard: toggle overlays and swap color modes without changing the command stream.
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <main class="right-panel">
+    <div id="threeContainer"></div>
+
+    <!-- Minimized HUD controls (shown when left panel is hidden) -->
+    <div id="miniControls" class="mini-controls" aria-hidden="true">
+      <button id="btnMiniPlayPause" class="small">Play</button>
+      <button id="btnMiniReset" class="small">Reset</button>
+      <div class="slider-group" style="margin-left:6px;">
+        <span class="label-inline">Speed</span>
+        <input type="range" id="speedSliderMini" min="0.25" max="4" step="0.25" value="1">
+        <span class="label-inline" id="speedLabelMini">1.0x</span>
+      </div>
+    </div>
+
+    <!-- Movable HUD -->
+    <div class="hud" id="hud">
+      <div class="hud-line">
+        <span class="label">Tool Pos:</span>
+        <span id="hudPos">X0.000 Y0.000 Z0.000</span>
+      </div>
+      <div class="hud-line">
+        <span class="label">Mode:</span>
+        <span id="hudMode" class="badge-mode badge-idle">IDLE</span>
+      </div>
+      <div class="hud-line">
+        <span class="label">Feed:</span>
+        <span id="hudFeed">---</span>
+      </div>
+      <div class="hud-section">
+        <div class="hud-line">
+          <span class="label">Spindle:</span>
+          <span id="hudSpindle">OFF</span>
+        </div>
+        <div class="hud-line">
+          <span class="label">Coolant:</span>
+          <span id="hudCoolant">OFF</span>
+        </div>
+        <div class="hud-line">
+          <span class="label">Feed Mode:</span>
+          <span id="hudFeedMode">G94 (ipm)</span>
+        </div>
+        <div class="hud-line">
+          <span class="label">CSS:</span>
+          <span id="hudCSS">G97 (RPM)</span>
+        </div>
+      </div>
+      <div class="hud-section">
+        <div class="hud-line">
+          <span class="label">Tool:</span>
+          <span id="hudTool">T— (CAT40)</span>
+        </div>
+        <div class="hud-line">
+          <span class="label">Geom:</span>
+          <span id="hudToolGeom">D1=— STK=— THSTK=—</span>
+        </div>
+      </div>
+      <div class="hud-section">
+        <div class="hud-line">
+          <span class="label">Cycle:</span>
+          <span id="hudCycle">—</span>
+        </div>
+        <div class="hud-line">
+          <span class="label">Rapid/Feed:</span>
+          <span id="hudDistances">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Markers / Alarms overlay -->
+    <div id="alarmOverlay" class="alarm-overlay hidden">
+      <div class="alarm-title">Markers / Alarms</div>
+      <div id="alarmBody" class="alarm-body">
+        <div class="alarm-line">No markers.</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Three.js & OrbitControls from CDN -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.124.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.124.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+/* =====================
+   Settings for visual interpolation
+   ===================== */
+const interpSettings = {
+  baseStepMM: 2.0,
+  rapidMultiplier: 1.5,
+  feedMultiplier: 1.0,
+  minSteps: 3,
+  maxSteps: 200
+};
+
+const interpPresets = {
+  COARSE: { baseStepMM: 5.0, rapidMultiplier: 1.5, feedMultiplier: 1.0, minSteps: 2, maxSteps: 100 },
+  NORMAL: { baseStepMM: 2.0, rapidMultiplier: 1.5, feedMultiplier: 1.0, minSteps: 3, maxSteps: 200 },
+  FINE:   { baseStepMM: 1.0, rapidMultiplier: 1.0, feedMultiplier: 1.0, minSteps: 5, maxSteps: 400 }
+};
+
+/* =====================
+   DOM references
+   ===================== */
+const commandsInput = document.getElementById('commandsInput');
+const btnLoad       = document.getElementById('btnLoad');
+const btnPlayPause  = document.getElementById('btnPlayPause');
+const btnReset      = document.getElementById('btnReset');
+const statCmdCount  = document.getElementById('statCmdCount');
+const statMoveCount = document.getElementById('statMoveCount');
+const statCurIndex  = document.getElementById('statCurIndex');
+const statSteps     = document.getElementById('statSteps');
+const statLimitWarn = document.getElementById('statLimitWarn');
+const statusText    = document.getElementById('statusText');
+const speedSlider   = document.getElementById('speedSlider');
+const speedLabel    = document.getElementById('speedLabel');
+
+const hudPos        = document.getElementById('hudPos');
+const hudMode       = document.getElementById('hudMode');
+const hudFeed       = document.getElementById('hudFeed');
+const hudTool       = document.getElementById('hudTool');
+const hudToolGeom   = document.getElementById('hudToolGeom');
+const hudCycle      = document.getElementById('hudCycle');
+const hudDistances  = document.getElementById('hudDistances');
+const hudElement    = document.getElementById('hud');
+const hudSpindle    = document.getElementById('hudSpindle');
+const hudCoolant    = document.getElementById('hudCoolant');
+const hudFeedMode   = document.getElementById('hudFeedMode');
+const hudCSS        = document.getElementById('hudCSS');
+
+const alarmOverlay  = document.getElementById('alarmOverlay');
+const alarmBody     = document.getElementById('alarmBody');
+
+const tableXInInput     = document.getElementById('tableXIn');
+const tableYInInput     = document.getElementById('tableYIn');
+const gageToTableInInput= document.getElementById('gageToTableIn');
+const originModeInput   = document.getElementById('originMode');
+const spindleTypeInput  = document.getElementById('spindleType');
+const tcZInInput        = document.getElementById('tcZIn');
+const btnApplyMachine   = document.getElementById('btnApplyMachine');
+
+const interpPresetSelect= document.getElementById('interpPreset');
+const btnViewIso        = document.getElementById('btnViewIso');
+const btnViewTop        = document.getElementById('btnViewTop');
+const btnViewFront      = document.getElementById('btnViewFront');
+const btnViewLeft       = document.getElementById('btnViewLeft');
+const btnViewTool       = document.getElementById('btnViewTool');
+
+
+
+const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+const miniControls     = document.getElementById('miniControls');
+const btnMiniPlayPause = document.getElementById('btnMiniPlayPause');
+const btnMiniReset     = document.getElementById('btnMiniReset');
+const speedSliderMini  = document.getElementById('speedSliderMini');
+const speedLabelMini   = document.getElementById('speedLabelMini');
+/* Patchboard DOM refs */
+const chkShowEnv         = document.getElementById('chkShowEnv');
+const chkShowWCS         = document.getElementById('chkShowWCS');
+const chkShowLimits      = document.getElementById('chkShowLimits');
+const chkShowToolpath    = document.getElementById('chkShowToolpath');
+const chkShowTable       = document.getElementById('chkShowTable');
+const chkShowHead        = document.getElementById('chkShowHead');
+const chkShowMachineZero = document.getElementById('chkShowMachineZero');
+const colorModeSelect    = document.getElementById('colorModeSelect');
+
+/* =====================
+   Constants
+   ===================== */
+const INCH_TO_MM = 25.4;
+const Z_ZERO_OFFSET_IN = 5.0; // default toolpath Z0 is 5" higher
+const Z_ZERO_OFFSET_MM = Z_ZERO_OFFSET_IN * INCH_TO_MM;
+
+/* =====================
+   Machine config model
+   ===================== */
+const machineConfig = {
+  tableThicknessIn: 2.0,
+  tableXIn: 40.0,
+  tableYIn: 30.0,
+  originMode: 'CENTER',
+  gageLineToTableIn: 30.0,
+  spindleType: 'CAT40',
+  toolChangeZIn: 30.0,
+  toolChangeZmm: 30.0 * INCH_TO_MM,
+  travelXIn: null,
+  travelYIn: null,
+  travelZIn: null,
+  strokeLimitsMM: null
+};
+
+/* Origin transform (A1) */
+const originTransform = {
+  offsetX: 0,
+  offsetY: 0,
+  signX: 1,
+  signY: 1
+};
+
+/* Machine limits (B1) */
+const machineLimits = {
+  Xmin: -500,
+  Xmax:  500,
+  Ymin: -500,
+  Ymax:  500,
+  Zmin: -500,
+  Zmax:  500
+};
+
+/* Program stats (E16, E17) */
+const programStats = {
+  totalCycleSec: 0,
+  rapidDistMm: 0,
+  feedDistMm: 0
+};
+
+const machineRates = {
+  rapidMmPerMin: 10000 // placeholder
+};
+
+let limitWarnings = [];
+
+/* Spindle taper approximations (mm) */
+const spindleSpecs = {
+  BT30:  { bodyLen: 80,  bigDia: 45,  smallDia: 20, flangeDia: 60 },
+  CAT40: { bodyLen: 100, bigDia: 55,  smallDia: 25, flangeDia: 80 },
+  BT40:  { bodyLen: 100, bigDia: 55,  smallDia: 25, flangeDia: 75 },
+  BT50:  { bodyLen: 120, bigDia: 75,  smallDia: 35, flangeDia: 100 },
+  CAT50: { bodyLen: 120, bigDia: 75,  smallDia: 35, flangeDia: 110 },
+  HSK63A:{ bodyLen: 90,  bigDia: 63,  smallDia: 40, flangeDia: 90 }
+};
+
+/* Default tool spec in inches (before TOOL_DEFINE) */
+const defaultToolSpecIn = {
+  toolNumber: null,
+  H: null,
+  D: 0.375,
+  D1: 0.75,
+  STK: 1.25,
+  THSTK: 5.0,
+  taper: null
+};
+
+/* =====================
+   Three.js globals
+   ===================== */
+let scene, camera, renderer, controls;
+let clock;
+
+let machineGroup, tableGroup;
+let tableMesh, zAxisGroup, headGroup, spindleGroup, holderGroup, toolGroup;
+let toolpathGroup;
+let markerGroup;   // NEW: for ALARM / CONTROL_MARKER 3D markers
+
+let machineZeroMarker = null;
+let wcsMarker = null;
+let wcsMarkerMaterial = null;
+let machineLimitsHelper = null;
+
+/* Global environment visuals (static) */
+let globalEnvGroup = null;
+
+/* Camera presets (D11) */
+const cameraPresets = {
+  ISO:   { pos:[350, 250, 350], target:[0, 70, 0] },
+  TOP:   { pos:[0, 600, 0],     target:[0, 0, 0] },
+  FRONT: { pos:[0, 200, 600],   target:[0, 70, 0] },
+  LEFT:  { pos:[-600, 200, 0],  target:[0, 70, 0] },
+  TOOL:  { dynamic:true }
+};
+let cameraAnim = {
+  active:false,
+  t:0,
+  dur:0.4,
+  fromPos:new THREE.Vector3(),
+  toPos:new THREE.Vector3(),
+  fromTarget:new THREE.Vector3(),
+  toTarget:new THREE.Vector3()
+};
+
+/* =====================
+   Tool / motion state
+   ===================== */
+let commands = [];
+let currentCmdIndex = -1;
+let currentSegmentPoints = [];
+let currentStepIndex = 0;
+let isPlaying = false;
+let currentMode = 'IDLE';
+let currentFeed = null;
+let machinePos = {X:0, Y:0, Z:0}; // workpiece coords of tool tip
+
+const toolLibrary = new Map();
+let currentTool = {...defaultToolSpecIn};
+let activeToolNumber = null;
+
+/* Toolchange animation state */
+const toolChangeState = {
+  active: false,
+  phase: 0,
+  t: 0,
+  durUp: 0.35,
+  durSwap: 0.25,
+  durDown: 0.35,
+  startPos: {X:0,Y:0,Z:0},
+  retractPos: {X:0,Y:0,Z:0},
+  targetToolNumber: null
+};
+
+/* DWELL state */
+const dwellState = {
+  active: false,
+  remaining: 0,
+  total: 0
+};
+
+/* Spindle & coolant state */
+const spindleState = {
+  on: false,
+  direction: 'OFF',  // 'CW' / 'CCW' / 'OFF'
+  mode: 'G97',       // 'G97' (RPM) or 'G96' (CSS)
+  rpm: 0,
+  css: null          // m/min
+};
+let coolantOn = false;
+
+/* Feed mode state (G94/G95) */
+let feedModeState = 'G94'; // G94 = feed per minute, G95 = feed per revolution
+
+/* Patchboard state */
+const viewChannels = {
+  showEnv: true,
+  showWCS: true,
+  showLimits: true,
+  showToolpath: true,
+  showTable: true,
+  showHead: true,
+  showMachineZero: true
+};
+let colorMode = 'TOOL';
+
+/* Alarm / control marker logs */
+let alarmLog = [];
+let controlMarkerLog = [];
+
+/* =====================
+   Init Three.js and machine
+   ===================== */
+
+function initThree(){
+  const container = document.getElementById('threeContainer');
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  container.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x020309);
+
+  const aspect = container.clientWidth / container.clientHeight;
+  camera = new THREE.PerspectiveCamera(45, aspect, 1, 4000);
+  camera.position.set(350, 250, 350);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0,70,0);
+  controls.update();
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x202020, 0.7);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+  dir.position.set(250,350,150);
+  dir.castShadow = true;
+  scene.add(dir);
+
+  // Root machine group
+  machineGroup = new THREE.Group();
+  scene.add(machineGroup);
+
+  // Table group (moves opposite program in X/Y)
+  tableGroup = new THREE.Group();
+  machineGroup.add(tableGroup);
+
+  // Toolpath group: under table so it moves with workpiece
+  toolpathGroup = new THREE.Group();
+  tableGroup.add(toolpathGroup);
+
+  // Marker group for ALARM / CONTROL_MARKER markers
+  markerGroup = new THREE.Group();
+  tableGroup.add(markerGroup);
+
+  // Z axis / head / spindle (locked in X/Y, only Z)
+  zAxisGroup = new THREE.Group();
+  machineGroup.add(zAxisGroup);
+
+  headGroup = new THREE.Group();
+  zAxisGroup.add(headGroup);
+
+  const headGeom = new THREE.BoxGeometry(120, 120, 80);
+  const headMat = new THREE.MeshStandardMaterial({color:0x1b223d, metalness:0.2, roughness:0.7});
+  const headMesh = new THREE.Mesh(headGeom, headMat);
+  headMesh.position.set(0, 40, 0);
+  headGroup.add(headMesh);
+
+  spindleGroup = new THREE.Group();
+  headGroup.add(spindleGroup);
+
+  holderGroup = new THREE.Group();
+  spindleGroup.add(holderGroup);
+
+  toolGroup = new THREE.Group();
+  holderGroup.add(toolGroup);
+
+  applyMachineConfigFromUI();
+  updateOriginTransform();
+  computeMachineLimits();
+  buildMachineGeometry();
+  rebuildToolAssembly();
+
+  buildMachineZeroMarker();
+  buildWcsMarker();
+  updateMachineZeroMarker();
+  updateWcsOrigin({X:0,Y:0,Z:0});
+  updateMachineLimitsHelper();
+
+  // Global environment (static)
+  buildGlobalEnvironment();
+
+  clock = new THREE.Clock();
+  window.addEventListener('resize', onWindowResize);
+  initHudDrag();
+  animate();
+}
+
+function onWindowResize(){
+  const container = document.getElementById('threeContainer');
+  if(!container || !renderer || !camera) return;
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w,h);
+}
+
+/* =====================
+   HUD drag logic
+   ===================== */
+
+function initHudDrag(){
+  if(!hudElement) return;
+  const dragState = {
+    dragging:false,
+    offsetX:0,
+    offsetY:0
+  };
+
+  hudElement.addEventListener('mousedown', (e)=>{
+    dragState.dragging = true;
+    const rect = hudElement.getBoundingClientRect();
+    dragState.offsetX = e.clientX - rect.left;
+    dragState.offsetY = e.clientY - rect.top;
+    hudElement.style.left = rect.left + 'px';
+    hudElement.style.top = rect.top + 'px';
+    hudElement.style.bottom = 'auto';
+    document.body.style.userSelect = 'none';
+  });
+
+  document.addEventListener('mousemove', (e)=>{
+    if(!dragState.dragging) return;
+    hudElement.style.left = (e.clientX - dragState.offsetX) + 'px';
+    hudElement.style.top  = (e.clientY - dragState.offsetY) + 'px';
+  });
+
+  document.addEventListener('mouseup', ()=>{
+    if(dragState.dragging){
+      dragState.dragging = false;
+      document.body.style.userSelect = '';
+    }
+  });
+}
+
+/* =====================
+   Machine geometry
+   ===================== */
+
+function applyMachineConfigFromUI(){
+  machineConfig.tableXIn = parseFloat(tableXInInput.value) || 40;
+  machineConfig.tableYIn = parseFloat(tableYInInput.value) || 30;
+  machineConfig.gageLineToTableIn = parseFloat(gageToTableInInput.value) || 30;
+  machineConfig.originMode = originModeInput.value || 'CENTER';
+  machineConfig.spindleType = spindleTypeInput.value || 'CAT40';
+  machineConfig.toolChangeZIn = parseFloat(tcZInInput.value) || 30;
+  machineConfig.toolChangeZmm = machineConfig.toolChangeZIn * INCH_TO_MM;
+
+  updateOriginTransform();
+  computeMachineLimits();
+  updateMachineLimitsHelper();
+}
+
+/* Build / rebuild table + base (no back column) */
+function buildMachineGeometry(){
+  if(tableMesh){
+    tableGroup.remove(tableMesh);
+    tableMesh.geometry.dispose();
+    if(tableMesh.material) tableMesh.material.dispose();
+    tableMesh = null;
+  }
+
+  const toRemove = [];
+  for(const child of tableGroup.children){
+    if(child !== toolpathGroup &&
+       child !== markerGroup &&
+       child !== machineZeroMarker &&
+       child !== wcsMarker &&
+       child !== machineLimitsHelper){
+      toRemove.push(child);
+    }
+  }
+  toRemove.forEach(c=>{
+    tableGroup.remove(c);
+    if(c.geometry) c.geometry.dispose();
+    if(c.material){
+      if(Array.isArray(c.material)){
+        c.material.forEach(m=>m.dispose());
+      }else{
+        c.material.dispose();
+      }
+    }
+  });
+
+  const tableXmm = machineConfig.tableXIn * INCH_TO_MM;
+  const tableYmm = machineConfig.tableYIn * INCH_TO_MM;
+  const tableThickMm = machineConfig.tableThicknessIn * INCH_TO_MM;
+
+  const tableGeom = new THREE.BoxGeometry(tableXmm, tableThickMm, tableYmm);
+  const tableMat = new THREE.MeshStandardMaterial({
+    color:0x303854,
+    metalness:0.4,
+    roughness:0.5
+  });
+  tableMesh = new THREE.Mesh(tableGeom, tableMat);
+  tableMesh.position.set(0, -tableThickMm/2, 0);
+  tableGroup.add(tableMesh);
+
+  const baseGeom = new THREE.BoxGeometry(tableXmm*1.2, tableThickMm*1.5, tableYmm*1.2);
+  const baseMat = new THREE.MeshStandardMaterial({
+    color:0x131720,
+    metalness:0.3,
+    roughness:0.8
+  });
+  const baseMesh = new THREE.Mesh(baseGeom, baseMat);
+  baseMesh.position.set(0, -tableThickMm*1.25, 0);
+  tableGroup.add(baseMesh);
+
+  updateMachineZeroMarker();
+  updateWcsOrigin({X:0,Y:0,Z:0});
+  updateMachineLimitsHelper();
+
+  tableGroup.visible = viewChannels.showTable;
+}
+
+/* Build spindle + holder + tool assembly */
+function rebuildToolAssembly(){
+  clearGroup(spindleGroup);
+  holderGroup = new THREE.Group();
+  toolGroup = new THREE.Group();
+  spindleGroup.add(holderGroup);
+  holderGroup.add(toolGroup);
+
+  const taperKey = currentTool.taper || machineConfig.spindleType;
+  const spec = spindleSpecs[taperKey] || spindleSpecs[machineConfig.spindleType] || spindleSpecs.CAT40;
+  const taperLen = spec.bodyLen;
+  const bigR = spec.bigDia/2;
+  const smallR = spec.smallDia/2;
+  const flangeR = spec.flangeDia/2;
+
+  const taperGeom = new THREE.CylinderGeometry(smallR, bigR, taperLen, 24);
+  const taperMat = new THREE.MeshStandardMaterial({color:0x999fae, metalness:0.7, roughness:0.25});
+  const taperMesh = new THREE.Mesh(taperGeom, taperMat);
+  taperMesh.position.set(0, taperLen/2, 0);
+  spindleGroup.add(taperMesh);
+
+  const flangeGeom = new THREE.CylinderGeometry(flangeR, flangeR, 18, 32);
+  const flangeMat = new THREE.MeshStandardMaterial({color:0xb0b7c4, metalness:0.65, roughness:0.35});
+  const flangeMesh = new THREE.Mesh(flangeGeom, flangeMat);
+  flangeMesh.position.set(0, 9, 0);
+  spindleGroup.add(flangeMesh);
+
+  const THSTK_mm = (currentTool.THSTK || defaultToolSpecIn.THSTK) * INCH_TO_MM;
+  const holderRadius = 20;
+  const holderGeom = new THREE.CylinderGeometry(holderRadius, holderRadius, THSTK_mm, 24);
+  const holderMat = new THREE.MeshStandardMaterial({color:0x3c4358, metalness:0.4, roughness:0.5});
+  const holderMesh = new THREE.Mesh(holderGeom, holderMat);
+  holderMesh.position.set(0, -THSTK_mm/2, 0);
+  holderGroup.add(holderMesh);
+
+  const STK_mm = (currentTool.STK || defaultToolSpecIn.STK) * INCH_TO_MM;
+  const D1_in = currentTool.D1 || defaultToolSpecIn.D1;
+  const D1_mm = D1_in * INCH_TO_MM;
+  const toolRadius = Math.max(1.5, D1_mm/2);
+  const toolGeom = new THREE.CylinderGeometry(toolRadius*0.9, toolRadius, STK_mm, 24);
+  const toolMat = new THREE.MeshStandardMaterial({color:0xf5f7ff, metalness:0.6, roughness:0.25});
+  const toolBodyMesh = new THREE.Mesh(toolGeom, toolMat);
+  const toolCenterY = -THSTK_mm - STK_mm/2;
+  toolBodyMesh.position.set(0, toolCenterY, 0);
+  toolGroup.add(toolBodyMesh);
+
+  const tipY = -THSTK_mm - STK_mm;
+  const tipMarkerGroup = new THREE.Group();
+  tipMarkerGroup.position.set(0, tipY, 0);
+
+  const axisLen = Math.max(10, toolRadius * 2.0);
+
+  const xGeom = new THREE.BufferGeometry();
+  xGeom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, axisLen,0,0], 3));
+  const xMat = new THREE.LineBasicMaterial({color:0xff5555});
+  const xLine = new THREE.Line(xGeom, xMat);
+  tipMarkerGroup.add(xLine);
+
+  const zGeom = new THREE.BufferGeometry();
+  zGeom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0,0,axisLen], 3));
+  const zMat = new THREE.LineBasicMaterial({color:0x55ff55});
+  const zLine = new THREE.Line(zGeom, zMat);
+  tipMarkerGroup.add(zLine);
+
+  const yGeom = new THREE.BufferGeometry();
+  yGeom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0,axisLen,0], 3));
+  const yMat = new THREE.LineBasicMaterial({color:0x5599ff});
+  const yLine = new THREE.Line(yGeom, yMat);
+  tipMarkerGroup.add(yLine);
+
+  toolGroup.add(tipMarkerGroup);
+
+  const taperLabel = taperKey;
+  const tNum = currentTool.toolNumber != null ? currentTool.toolNumber : '—';
+  hudTool.textContent = `T${tNum} (${taperLabel})`;
+  const stkTxt = (currentTool.STK || defaultToolSpecIn.STK).toFixed(2);
+  const thTxt = (currentTool.THSTK || defaultToolSpecIn.THSTK).toFixed(2);
+  const d1Txt = (currentTool.D1 || defaultToolSpecIn.D1).toFixed(3);
+  hudToolGeom.textContent = `D1=${d1Txt}" STK=${stkTxt}" THSTK=${thTxt}"`;
+
+  zAxisGroup.visible = viewChannels.showHead;
+}
+
+/* =====================
+   Helper: clear group
+   ===================== */
+function clearGroup(g){
+  for(let i = g.children.length - 1; i >= 0; i--){
+    const c = g.children[i];
+    g.remove(c);
+    if(c.geometry) c.geometry.dispose();
+    if(c.material){
+      if(Array.isArray(c.material)){
+        c.material.forEach(m=>m.dispose());
+      }else{
+        c.material.dispose();
+      }
+    }
+  }
+}
+
+/* =====================
+   Global environment visuals (static)
+   ===================== */
+
+function buildGlobalEnvironment(){
+  if(!scene) return;
+
+  if(globalEnvGroup){
+    scene.remove(globalEnvGroup);
+    globalEnvGroup.traverse(obj=>{
+      if(obj.isMesh){
+        if(obj.geometry) obj.geometry.dispose();
+        if(obj.material){
+          if(Array.isArray(obj.material)){
+            obj.material.forEach(m=>m.dispose());
+          }else{
+            obj.material.dispose();
+          }
+        }
+      }
+    });
+    globalEnvGroup = null;
+  }
+
+  globalEnvGroup = new THREE.Group();
+  scene.add(globalEnvGroup);
+
+  const tableMaxIn = Math.max(machineConfig.tableXIn, machineConfig.tableYIn);
+  const roomSize = tableMaxIn * INCH_TO_MM * 4;
+  const roomHeight = machineConfig.gageLineToTableIn * INCH_TO_MM * 3;
+
+  const roomGeom = new THREE.BoxGeometry(roomSize, roomHeight, roomSize);
+  const roomMat = new THREE.MeshStandardMaterial({
+    color:0x050614,
+    metalness:0.1,
+    roughness:0.95,
+    side:THREE.BackSide,
+    transparent:true,
+    opacity:0.98,
+    emissive:0x0c1024,
+    emissiveIntensity:0.35
+  });
+  const roomMesh = new THREE.Mesh(roomGeom, roomMat);
+  roomMesh.position.y = roomHeight/2 - machineConfig.tableThicknessIn*INCH_TO_MM;
+  globalEnvGroup.add(roomMesh);
+
+  const gridSize = roomSize * 0.9;
+  const divisions = 40;
+  const grid = new THREE.GridHelper(gridSize, divisions, 0x3f51b5, 0x1a237e);
+  grid.position.y = -machineConfig.tableThicknessIn * INCH_TO_MM * 1.8;
+  globalEnvGroup.add(grid);
+
+  globalEnvGroup.visible = viewChannels.showEnv;
+}
+
+/* =====================
+   Origin & limits
+   ===================== */
+
+function updateOriginTransform(){
+  const tableXmm = machineConfig.tableXIn * INCH_TO_MM;
+  const tableYmm = machineConfig.tableYIn * INCH_TO_MM;
+  const halfX = tableXmm / 2;
+  const halfY = tableYmm / 2;
+
+  originTransform.signX = 1;
+  originTransform.signY = 1;
+
+  switch(machineConfig.originMode){
+    case 'CENTER':
+      originTransform.offsetX = 0;
+      originTransform.offsetY = 0;
+      break;
+    case 'TOP_LEFT':
+      originTransform.offsetX = -halfX;
+      originTransform.offsetY = halfY;
+      break;
+    case 'TOP_RIGHT':
+      originTransform.offsetX = halfX;
+      originTransform.offsetY = halfY;
+      break;
+    case 'BOTTOM_LEFT':
+      originTransform.offsetX = -halfX;
+      originTransform.offsetY = -halfY;
+      break;
+    default:
+      originTransform.offsetX = 0;
+      originTransform.offsetY = 0;
+      break;
+  }
+
+  updateMachineZeroMarker();
+  updateWcsOrigin({X:0,Y:0,Z:0});
+  updateMachineLimitsHelper();
+}
+
+function computeMachineLimits(){
+  // If interpreter provided explicit stroke limits in mm, honor them
+  if(machineConfig.strokeLimitsMM &&
+     typeof machineConfig.strokeLimitsMM.Xmin === 'number' &&
+     typeof machineConfig.strokeLimitsMM.Xmax === 'number' &&
+     typeof machineConfig.strokeLimitsMM.Ymin === 'number' &&
+     typeof machineConfig.strokeLimitsMM.Ymax === 'number' &&
+     typeof machineConfig.strokeLimitsMM.Zmin === 'number' &&
+     typeof machineConfig.strokeLimitsMM.Zmax === 'number'){
+    machineLimits.Xmin = machineConfig.strokeLimitsMM.Xmin;
+    machineLimits.Xmax = machineConfig.strokeLimitsMM.Xmax;
+    machineLimits.Ymin = machineConfig.strokeLimitsMM.Ymin;
+    machineLimits.Ymax = machineConfig.strokeLimitsMM.Ymax;
+    machineLimits.Zmin = machineConfig.strokeLimitsMM.Zmin;
+    machineLimits.Zmax = machineConfig.strokeLimitsMM.Zmax;
+    return;
+  }
+
+  // Fallback: derive limits from table size and gage-line height
+  const tableXmm = machineConfig.tableXIn * INCH_TO_MM;
+  const tableYmm = machineConfig.tableYIn * INCH_TO_MM;
+
+  machineLimits.Xmin = -tableXmm/2;
+  machineLimits.Xmax =  tableXmm/2;
+  machineLimits.Ymin = -tableYmm/2;
+  machineLimits.Ymax =  tableYmm/2;
+
+  // Z: basic heuristic
+  machineLimits.Zmin = -50 * INCH_TO_MM;
+  machineLimits.Zmax = machineConfig.gageLineToTableIn * INCH_TO_MM + 100;
+}
+
+function updateMachineLimitsHelper(){
+  if(!tableGroup) return;
+
+  if(machineLimitsHelper){
+    tableGroup.remove(machineLimitsHelper);
+    machineLimitsHelper.geometry.dispose();
+    machineLimitsHelper.material.dispose();
+    machineLimitsHelper = null;
+  }
+
+  const corners = [
+    {X:machineLimits.Xmin, Y:machineLimits.Ymin, Z:machineLimits.Zmin},
+    {X:machineLimits.Xmin, Y:machineLimits.Ymin, Z:machineLimits.Zmax},
+    {X:machineLimits.Xmin, Y:machineLimits.Ymax, Z:machineLimits.Zmin},
+    {X:machineLimits.Xmin, Y:machineLimits.Ymax, Z:machineLimits.Zmax},
+    {X:machineLimits.Xmax, Y:machineLimits.Ymin, Z:machineLimits.Zmin},
+    {X:machineLimits.Xmax, Y:machineLimits.Ymin, Z:machineLimits.Zmax},
+    {X:machineLimits.Xmax, Y:machineLimits.Ymax, Z:machineLimits.Zmin},
+    {X:machineLimits.Xmax, Y:machineLimits.Ymax, Z:machineLimits.Zmax}
+  ];
+
+  const box = new THREE.Box3();
+  for(const c of corners){
+    box.expandByPoint(machineToWorld(c));
+  }
+
+  const color = 0x4444aa;
+  machineLimitsHelper = new THREE.Box3Helper(box, color);
+  machineLimitsHelper.visible = viewChannels.showLimits;
+  tableGroup.add(machineLimitsHelper);
+}
+
+/* Machine markers */
+
+function buildMachineZeroMarker(){
+  if(machineZeroMarker){
+    tableGroup.remove(machineZeroMarker);
+    machineZeroMarker = null;
+  }
+  machineZeroMarker = new THREE.Group();
+
+  const axisLen = 40;
+  const axisMatX = new THREE.LineBasicMaterial({color:0xff5555});
+  const axisMatY = new THREE.LineBasicMaterial({color:0x55ff55});
+  const axisMatZ = new THREE.LineBasicMaterial({color:0x5599ff});
+
+  let geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, axisLen,0,0], 3));
+  let line = new THREE.Line(geom, axisMatX);
+  machineZeroMarker.add(line);
+
+  geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0,0,axisLen], 3));
+  line = new THREE.Line(geom, axisMatY);
+  machineZeroMarker.add(line);
+
+  geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0,axisLen,0], 3));
+  line = new THREE.Line(geom, axisMatZ);
+  machineZeroMarker.add(line);
+
+  tableGroup.add(machineZeroMarker);
+  machineZeroMarker.visible = viewChannels.showMachineZero;
+}
+
+function buildWcsMarker(){
+  if(wcsMarker){
+    tableGroup.remove(wcsMarker);
+    wcsMarker = null;
+  }
+  wcsMarker = new THREE.Group();
+
+  const len = 25;
+  wcsMarkerMaterial = new THREE.LineDashedMaterial({color:0xffc107, dashSize:3, gapSize:2});
+
+  let geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, len,0,0], 3));
+  let line = new THREE.Line(geom, wcsMarkerMaterial);
+  line.computeLineDistances();
+  wcsMarker.add(line);
+
+  geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0,0,len], 3));
+  line = new THREE.Line(geom, wcsMarkerMaterial);
+  line.computeLineDistances();
+  wcsMarker.add(line);
+
+  geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0,len,0], 3));
+  line = new THREE.Line(geom, wcsMarkerMaterial);
+  line.computeLineDistances();
+  wcsMarker.add(line);
+
+  wcsMarker.visible = viewChannels.showWCS;
+  tableGroup.add(wcsMarker);
+}
+
+function updateMachineZeroMarker(){
+  if(!machineZeroMarker) return;
+  const v = machineToWorld({X:0,Y:0,Z:0});
+  machineZeroMarker.position.copy(v);
+}
+
+function updateWcsOrigin(machineP){
+  if(!wcsMarker) return;
+  const v = machineToWorld(machineP);
+  wcsMarker.position.copy(v);
+}
+
+/* =====================
+   Command parsing & transforms
+   ===================== */
+
+function parseCommandsFromText(text){
+  const lines = text.split('\n');
+  const out = [];
+  for(let i=0;i<lines.length;i++){
+    let line = lines[i].trim();
+    if(!line || line.startsWith('//') || line.startsWith('#')) continue;
+    try{
+      const obj = JSON.parse(line);
+      out.push(obj);
+    }catch(e){
+      console.warn('Skipping invalid JSON line', i+1, e);
+    }
+  }
+  return out;
+}
+
+/* Machine coords (mm) -> table local coords:
+   X,Y,Z -> (X,Z,Y) plus origin offset (A1) and Z0 offset
+*/
+function machineToWorld(p){
+  const X = p.X || 0;
+  const Y = p.Y || 0;
+  const Z = p.Z || 0;
+
+  const mx = X * originTransform.signX + originTransform.offsetX;
+  const my = Y * originTransform.signY + originTransform.offsetY;
+  const zWorld = Z + Z_ZERO_OFFSET_MM; // raise toolpath Z0 by 5"
+
+  return new THREE.Vector3(mx, zWorld, my);
+}
+
+/* =====================
+   Tool / table pose
+   ===================== */
+
+function updateTablePositionFromMachineXY(){
+  if(!tableGroup) return;
+  const offset = machineToWorld({X:machinePos.X || 0, Y:machinePos.Y || 0, Z:0});
+  tableGroup.position.set(-offset.x, 0, -offset.z);
+}
+
+/* Spindle locked in X/Y, only Z moves */
+function updateMachinePoseFromToolTip(){
+  const Zmm = machinePos.Z || 0;
+
+  const STK_mm = (currentTool.STK || defaultToolSpecIn.STK) * INCH_TO_MM;
+  const THSTK_mm = (currentTool.THSTK || defaultToolSpecIn.THSTK) * INCH_TO_MM;
+  const totalLen = STK_mm + THSTK_mm;
+
+  const gaugeZMachine = Zmm + totalLen;
+  zAxisGroup.position.set(0, gaugeZMachine + Z_ZERO_OFFSET_MM, 0);
+
+  updateTablePositionFromMachineXY();
+}
+
+/* =====================
+   Interpolation & distance
+   ===================== */
+
+function generateInterpolatedPoints(start, end, isRapid){
+  const s = {X:start.X||0, Y:start.Y||0, Z:start.Z||0};
+  const e = {X:end.X||0, Y:end.Y||0, Z:end.Z||0};
+  const dx = e.X - s.X;
+  const dy = e.Y - s.Y;
+  const dz = e.Z - s.Z;
+  const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+
+  if(dist === 0){
+    return [s];
+  }
+
+  const mult = isRapid ? interpSettings.rapidMultiplier : interpSettings.feedMultiplier;
+  let stepLen = interpSettings.baseStepMM * mult;
+  if(stepLen <= 0) stepLen = 1;
+
+  let steps = Math.round(dist / stepLen);
+  steps = Math.max(steps, interpSettings.minSteps);
+  steps = Math.min(steps, interpSettings.maxSteps);
+
+  const points = [];
+  for(let i=0;i<=steps;i++){
+    const t = i/steps;
+    points.push({
+      X: s.X + dx*t,
+      Y: s.Y + dy*t,
+      Z: s.Z + dz*t
+    });
+  }
+  return points;
+}
+
+function distanceMachine(start, end){
+  const dx = (end.X||0) - (start.X||0);
+  const dy = (end.Y||0) - (start.Y||0);
+  const dz = (end.Z||0) - (start.Z||0);
+  return Math.sqrt(dx*dx + dy*dy + dz*dz);
+}
+
+/* =====================
+   Color mapping helpers
+   ===================== */
+
+function colorForTool(toolNum, isRapid, limitViolation){
+  if(limitViolation){
+    return 0xff3b3b;
+  }
+  if(!toolNum && toolNum !== 0){
+    return isRapid ? 0x4d6aff : 0x12f2a0;
+  }
+  const baseColors = [0xffc107, 0xff5722, 0x8bc34a, 0x03a9f4, 0xe91e63, 0x9c27b0, 0x00bcd4];
+  const idx = Math.abs(toolNum) % baseColors.length;
+  return baseColors[idx];
+}
+
+function colorFromFeed(feedMmPerMin, isRapid, limitViolation){
+  if(limitViolation) return 0xff3b3b;
+  if(isRapid) return 0x4d6aff;
+
+  const maxFeed = 3000;
+  const f = Math.max(0, Math.min(1, feedMmPerMin / maxFeed));
+  const r = Math.round(0x20 + f * (0xff - 0x20));
+  const g = Math.round(0x80 + (1 - f) * 0x60);
+  const b = Math.round(0x40 + (1 - f) * 0x40);
+  return (r << 16) | (g << 8) | b;
+}
+
+function colorFromDepth(zMm, isRapid, limitViolation){
+  if(limitViolation) return 0xff3b3b;
+  const zMin = machineLimits.Zmin;
+  const zMax = machineLimits.Zmax;
+  const f = Math.max(0, Math.min(1, (zMm - zMin) / (zMax - zMin)));
+
+  const deepColor = {r:0x90, g:0x20, b:0x20};
+  const midColor  = {r:0xff, g:0xd0, b:0x40};
+  const topColor  = {r:0x40, g:0xe0, b:0xff};
+
+  let c1, c2, t;
+  if(f < 0.5){
+    c1 = deepColor;
+    c2 = midColor;
+    t  = f / 0.5;
+  }else{
+    c1 = midColor;
+    c2 = topColor;
+    t  = (f - 0.5) / 0.5;
+  }
+
+  const r = Math.round(c1.r + (c2.r - c1.r)*t);
+  const g = Math.round(c1.g + (c2.g - c1.g)*t);
+  const b = Math.round(c1.b + (c2.b - c1.b)*t);
+  return (r << 16) | (g << 8) | b;
+}
+
+function getSegmentColor(cmd, start, end, isRapid, limitViolation){
+  if(colorMode === 'FEED'){
+    const feedMmPerMin = isRapid
+      ? machineRates.rapidMmPerMin
+      : (cmd.feed != null ? Number(cmd.feed) : 0);
+    return colorFromFeed(feedMmPerMin, isRapid, limitViolation);
+  }else if(colorMode === 'DEPTH'){
+    const zAvg = ((start.Z || 0) + (end.Z || 0)) / 2;
+    return colorFromDepth(zAvg, isRapid, limitViolation);
+  }
+  return colorForTool(activeToolNumber, isRapid, limitViolation);
+}
+
+/* Recolor existing toolpath for patchboard color mode changes */
+function recolorToolpath(){
+  if(!toolpathGroup) return;
+  const children = toolpathGroup.children;
+  for(const line of children){
+    if(!line.isLine) continue;
+    const ud = line.userData || {};
+    let color;
+    if(colorMode === 'FEED'){
+      color = colorFromFeed(ud.feedMmPerMin || 0, ud.isRapid, ud.limitViolation);
+    }else if(colorMode === 'DEPTH'){
+      color = colorFromDepth(
+        (ud.avgZ != null ? ud.avgZ : 0),
+        ud.isRapid,
+        ud.limitViolation
+      );
+    }else{
+      color = colorForTool(ud.toolNumber, ud.isRapid, ud.limitViolation);
+    }
+    if(line.material && line.material.color){
+      line.material.color.setHex(color);
+    }
+  }
+}
+
+/* =====================
+   Alarm / marker overlay helpers
+   ===================== */
+
+function updateAlarmOverlay(){
+  if(!alarmOverlay || !alarmBody) return;
+  alarmBody.innerHTML = '';
+
+  const combined = [...alarmLog, ...controlMarkerLog];
+  if(combined.length === 0){
+    alarmOverlay.classList.add('hidden');
+    return;
+  }
+
+  alarmOverlay.classList.remove('hidden');
+  const maxLines = 6;
+  const start = Math.max(0, combined.length - maxLines);
+  for(let i = start; i < combined.length; i++){
+    const div = document.createElement('div');
+    div.className = 'alarm-line';
+    div.textContent = combined[i];
+    alarmBody.appendChild(div);
+  }
+}
+
+function addMarkerToScene(opts){
+  if(!markerGroup) return;
+  const pos = opts.machinePos || machinePos;
+  const world = machineToWorld(pos);
+  const color = opts.color || 0xff0000;
+  const radius = opts.radius || 4;
+
+  const geom = new THREE.SphereGeometry(radius, 16, 16);
+  const mat = new THREE.MeshStandardMaterial({
+    color:color,
+    emissive:color,
+    emissiveIntensity:0.4,
+    metalness:0.3,
+    roughness:0.4
+  });
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.copy(world);
+  markerGroup.add(mesh);
+}
+
+/* =====================
+   Simulation control & stats
+   ===================== */
+
+function resetSimulation(hard=true){
+  isPlaying = false;
+  btnPlayPause.textContent = 'Play';
+  currentCmdIndex = -1;
+  currentSegmentPoints = [];
+  currentStepIndex = 0;
+  machinePos = {X:0, Y:0, Z:0};
+  currentMode = 'IDLE';
+  currentFeed = null;
+
+  dwellState.active = false;
+  dwellState.remaining = 0;
+  dwellState.total = 0;
+
+  spindleState.on = false;
+  spindleState.direction = 'OFF';
+  spindleState.mode = 'G97';
+  spindleState.rpm = 0;
+  spindleState.css = null;
+  coolantOn = false;
+
+  feedModeState = 'G94';
+
+  alarmLog = [];
+  controlMarkerLog = [];
+  updateAlarmOverlay();
+
+  updateHUD();
+
+  for(let i = toolpathGroup.children.length - 1; i >= 0; i--){
+    const child = toolpathGroup.children[i];
+    toolpathGroup.remove(child);
+    if(child.geometry) child.geometry.dispose();
+    if(child.material) child.material.dispose();
+  }
+
+  if(markerGroup){
+    clearGroup(markerGroup);
+  }
+
+  toolChangeState.active = false;
+  toolChangeState.phase = 0;
+  toolChangeState.t = 0;
+  toolChangeState.targetToolNumber = null;
+
+  tableGroup.position.set(0,0,0);
+  updateMachinePoseFromToolTip();
+
+  if(hard){
+    statusText.textContent = 'RESET • Ready';
+  }
+  statCurIndex.textContent = 'Current: —';
+  statSteps.textContent = 'Segment steps: —';
+
+  hudCycle.textContent = '—';
+  hudDistances.textContent = '—';
+}
+
+function computeProgramStats(){
+  programStats.totalCycleSec = 0;
+  programStats.rapidDistMm = 0;
+  programStats.feedDistMm = 0;
+
+  let cumulative = 0;
+  for(let i=0;i<commands.length;i++){
+    const c = commands[i];
+    if(!c || !c.type) continue;
+
+    if(c.type === 'MOVE'){
+      const start = c.start || {X:0,Y:0,Z:0};
+      const end   = c.end   || start;
+      const dist  = distanceMachine(start, end);
+      const isRapid = !!c.isRapid || c.mode === 'G00';
+
+      let feedMmPerMin;
+      if(isRapid){
+        feedMmPerMin = machineRates.rapidMmPerMin;
+        programStats.rapidDistMm += dist;
+      }else{
+        feedMmPerMin = (c.feed != null ? Number(c.feed) : machineRates.rapidMmPerMin);
+        programStats.feedDistMm += dist;
+      }
+
+      const feedMmPerSec = feedMmPerMin / 60;
+      const durSec = feedMmPerSec > 0 ? dist / feedMmPerSec : 0;
+
+      c.durationSec = durSec;
+      c.startTimeSec = cumulative;
+      cumulative += durSec;
+    } else if(c.type === 'DWELL'){
+      let durSec = 0;
+      if(typeof c.dwellMs === 'number'){
+        durSec = c.dwellMs / 1000;
+      }else if(typeof c.dwellSec === 'number'){
+        durSec = c.dwellSec;
+      }else if(typeof c.durationSec === 'number'){
+        durSec = c.durationSec;
+      }
+      c.durationSec = durSec;
+      c.startTimeSec = cumulative;
+      cumulative += durSec;
+    }
+  }
+
+  programStats.totalCycleSec = cumulative;
+
+  if(programStats.totalCycleSec > 0){
+    const t = programStats.totalCycleSec;
+    const mins = t / 60;
+    hudCycle.textContent = `${t.toFixed(2)} s (${mins.toFixed(2)} min)`;
+  }else{
+    hudCycle.textContent = '—';
+  }
+
+  const rapidIn = programStats.rapidDistMm / INCH_TO_MM;
+  const feedIn  = programStats.feedDistMm  / INCH_TO_MM;
+  if(programStats.rapidDistMm > 0 || programStats.feedDistMm > 0){
+    hudDistances.textContent =
+      `R ${programStats.rapidDistMm.toFixed(1)} mm (${rapidIn.toFixed(2)}") • ` +
+      `F ${programStats.feedDistMm.toFixed(1)} mm (${feedIn.toFixed(2)}")`;
+  }else{
+    hudDistances.textContent = '—';
+  }
+}
+
+function setModeBadge(mode){
+  hudMode.classList.remove('badge-rapid','badge-feed','badge-idle');
+  if(mode === 'RAPID'){
+    hudMode.classList.add('badge-rapid');
+    hudMode.textContent = 'RAPID';
+  }else if(mode === 'FEED'){
+    hudMode.classList.add('badge-feed');
+    hudMode.textContent = 'FEED';
+  }else if(mode === 'DWELL'){
+    hudMode.classList.add('badge-idle');
+    hudMode.textContent = 'DWELL';
+  }else{
+    hudMode.classList.add('badge-idle');
+    hudMode.textContent = 'IDLE';
+  }
+}
+
+function updateHUD(){
+  const Xi = machinePos.X / INCH_TO_MM;
+  const Yi = machinePos.Y / INCH_TO_MM;
+  const Zi = machinePos.Z / INCH_TO_MM;
+  hudPos.textContent = `X${Xi.toFixed(3)} Y${Yi.toFixed(3)} Z${Zi.toFixed(3)}`;
+  setModeBadge(currentMode);
+  hudFeed.textContent = currentFeed != null ? (currentFeed/INCH_TO_MM).toFixed(1)+' ipm' : '---';
+
+  // Spindle + coolant HUD
+  if(hudSpindle){
+    if(spindleState.on){
+      const rpmTxt = spindleState.rpm ? spindleState.rpm.toFixed(0)+' rpm' : 'rpm ?';
+      let modeTxt = spindleState.mode || 'G97';
+      modeTxt = modeTxt.toUpperCase();
+      hudSpindle.textContent = `${spindleState.direction} ${rpmTxt} (${modeTxt})`;
+    }else{
+      hudSpindle.textContent = 'OFF';
+    }
+  }
+  if(hudCoolant){
+    hudCoolant.textContent = coolantOn ? 'ON' : 'OFF';
+  }
+
+  // Feed mode HUD
+  if(hudFeedMode){
+    if(feedModeState === 'G95'){
+      hudFeedMode.textContent = 'G95 (ipr)';
+    }else{
+      hudFeedMode.textContent = 'G94 (ipm)';
+    }
+  }
+
+  // CSS HUD
+  if(hudCSS){
+    if(spindleState.mode === 'G96'){
+      if(typeof spindleState.css === 'number'){
+        hudCSS.textContent = `G96 CSS V=${spindleState.css.toFixed(1)} m/min`;
+      }else{
+        hudCSS.textContent = 'G96 CSS';
+      }
+    }else{
+      hudCSS.textContent = 'G97 (RPM)';
+    }
+  }
+
+  let elapsed = 0;
+  if(commands && commands.length > 0 && currentCmdIndex >= 0 && currentCmdIndex < commands.length){
+    const cmd = commands[currentCmdIndex] || null;
+    if(cmd && cmd.durationSec != null){
+      if(cmd.type === 'MOVE'){
+        const base = cmd.startTimeSec || 0;
+        const steps = currentSegmentPoints.length > 1 ? currentSegmentPoints.length - 1 : 0;
+        const frac = steps > 0 ? (currentStepIndex / steps) : 0;
+        elapsed = base + frac * cmd.durationSec;
+      }else if(cmd.type === 'DWELL' && dwellState.active){
+        const base = cmd.startTimeSec || 0;
+        const elapsedInCmd = (dwellState.total - dwellState.remaining);
+        elapsed = base + elapsedInCmd;
+      }else{
+        elapsed = (cmd.startTimeSec || 0) + cmd.durationSec;
+      }
+    }
+  }
+  if(programStats.totalCycleSec > 0){
+    const rem = Math.max(0, programStats.totalCycleSec - elapsed);
+    hudCycle.textContent = `${programStats.totalCycleSec.toFixed(2)} s (elapsed ${elapsed.toFixed(2)} s, rem ${rem.toFixed(2)} s)`;
+  }
+}
+
+/* =====================
+   Command execution
+   ===================== */
+
+function startNextCommand(){
+  currentCmdIndex++;
+
+  if(currentCmdIndex >= commands.length){
+    isPlaying = false;
+    btnPlayPause.textContent = 'Play';
+    currentMode = 'IDLE';
+    currentFeed = null;
+    updateHUD();
+    statusText.textContent = 'PROGRAM COMPLETE';
+    return;
+  }
+
+  const cmd = commands[currentCmdIndex];
+  statCurIndex.textContent = 'Current: '+currentCmdIndex;
+
+  if(!cmd || !cmd.type){
+    startNextCommand();
+    return;
+  }
+
+  switch(cmd.type){
+    case 'RESET':
+      resetSimulation(false);
+      statusText.textContent = 'RESET command received';
+      startNextCommand();
+      break;
+
+    case 'START_PROGRAM':
+      statusText.textContent = 'START_PROGRAM: '+(cmd.program || '');
+      startNextCommand();
+      break;
+
+    case 'MACHINE_CONFIG':
+      handleMachineConfigCommand(cmd);
+      startNextCommand();
+      break;
+
+    case 'TOOL_DEFINE':
+      handleToolDefine(cmd);
+      startNextCommand();
+      break;
+
+    case 'TOOL_CHANGE':
+      handleToolChangeCommand(cmd);
+      break;
+
+    case 'SPINDLE':
+      handleSpindleCommand(cmd);
+      startNextCommand();
+      break;
+
+    case 'COOLANT':
+      handleCoolantCommand(cmd);
+      startNextCommand();
+      break;
+
+    case 'FEED_MODE':
+      handleFeedModeCommand(cmd);
+      startNextCommand();
+      break;
+
+    case 'DWELL':
+      handleDwellCommand(cmd);
+      break;
+
+    case 'PROGRAM_STOP':
+      handleProgramStopCommand(cmd);
+      break;
+
+    case 'ALARM':
+      handleAlarmCommand(cmd);
+      break;
+
+    case 'CONTROL_MARKER':
+      handleControlMarkerCommand(cmd);
+      break;
+
+    case 'MOVE':
+      handleMoveCommand(cmd);
+      break;
+
+    case 'END_PROGRAM':
+      statusText.textContent = 'END_PROGRAM reached';
+      isPlaying = false;
+      btnPlayPause.textContent = 'Play';
+      currentMode = 'IDLE';
+      currentFeed = null;
+      updateHUD();
+      break;
+
+    default:
+      console.warn('Unknown command type:', cmd.type);
+      startNextCommand();
+  }
+}
+
+function handleMachineConfigCommand(cmd){
+  if(typeof cmd.tableSizeXIn === 'number') machineConfig.tableXIn = cmd.tableSizeXIn;
+  if(typeof cmd.tableSizeYIn === 'number') machineConfig.tableYIn = cmd.tableSizeYIn;
+  if(typeof cmd.originMode === 'string') machineConfig.originMode = cmd.originMode;
+  if(typeof cmd.gageLineToTableIn === 'number') machineConfig.gageLineToTableIn = cmd.gageLineToTableIn;
+  if(typeof cmd.spindleType === 'string') machineConfig.spindleType = cmd.spindleType;
+  if(typeof cmd.toolChangeZIn === 'number') machineConfig.toolChangeZIn = cmd.toolChangeZIn;
+
+  if(typeof cmd.travelXIn === 'number') machineConfig.travelXIn = cmd.travelXIn;
+  if(typeof cmd.travelYIn === 'number') machineConfig.travelYIn = cmd.travelYIn;
+  if(typeof cmd.travelZIn === 'number') machineConfig.travelZIn = cmd.travelZIn;
+
+  if(cmd.strokeLimitsMM &&
+     typeof cmd.strokeLimitsMM.Xmin === 'number' &&
+     typeof cmd.strokeLimitsMM.Xmax === 'number' &&
+     typeof cmd.strokeLimitsMM.Ymin === 'number' &&
+     typeof cmd.strokeLimitsMM.Ymax === 'number' &&
+     typeof cmd.strokeLimitsMM.Zmin === 'number' &&
+     typeof cmd.strokeLimitsMM.Zmax === 'number'){
+    machineConfig.strokeLimitsMM = {
+      Xmin: cmd.strokeLimitsMM.Xmin,
+      Xmax: cmd.strokeLimitsMM.Xmax,
+      Ymin: cmd.strokeLimitsMM.Ymin,
+      Ymax: cmd.strokeLimitsMM.Ymax,
+      Zmin: cmd.strokeLimitsMM.Zmin,
+      Zmax: cmd.strokeLimitsMM.Zmax
+    };
+  }
+
+  tableXInInput.value = machineConfig.tableXIn;
+  tableYInInput.value = machineConfig.tableYIn;
+  gageToTableInInput.value = machineConfig.gageLineToTableIn;
+  originModeInput.value = machineConfig.originMode;
+  spindleTypeInput.value = machineConfig.spindleType;
+  tcZInInput.value = machineConfig.toolChangeZIn;
+
+  machineConfig.toolChangeZmm = machineConfig.toolChangeZIn * INCH_TO_MM;
+  updateOriginTransform();
+  computeMachineLimits();
+  updateMachineLimitsHelper();
+  buildMachineGeometry();
+  rebuildToolAssembly();
+  buildGlobalEnvironment();
+}
+
+function handleToolDefine(cmd){
+  if(typeof cmd.toolNumber !== 'number') return;
+  const tNum = cmd.toolNumber;
+  const spec = {
+    toolNumber: tNum,
+    H: (typeof cmd.H === 'number') ? cmd.H : null,
+    D: (typeof cmd.D === 'number') ? cmd.D : defaultToolSpecIn.D,
+    D1: (typeof cmd.D1 === 'number') ? cmd.D1 : defaultToolSpecIn.D1,
+    STK: (typeof cmd.STK === 'number') ? cmd.STK : defaultToolSpecIn.STK,
+    THSTK: (typeof cmd.THSTK === 'number') ? cmd.THSTK : defaultToolSpecIn.THSTK,
+    taper: cmd.taper || null
+  };
+  toolLibrary.set(tNum, spec);
+}
+
+function handleToolChangeCommand(cmd){
+  const tNum = (typeof cmd.toolNumber === 'number') ? cmd.toolNumber : null;
+  toolChangeState.active = true;
+  toolChangeState.phase = 0;
+  toolChangeState.t = 0;
+  toolChangeState.targetToolNumber = tNum;
+
+  toolChangeState.startPos = {...machinePos};
+  toolChangeState.retractPos = {
+    X: machinePos.X,
+    Y: machinePos.Y,
+    Z: machineConfig.toolChangeZmm
+  };
+
+  statusText.textContent = 'TOOL CHANGE: T'+(tNum!=null?tNum:'?');
+  activeToolNumber = tNum;
+}
+
+function handleSpindleCommand(cmd){
+  if(typeof cmd.state === 'string'){
+    const s = cmd.state.toUpperCase();
+    spindleState.on = (s === 'ON');
+  }
+  if(typeof cmd.direction === 'string'){
+    spindleState.direction = cmd.direction.toUpperCase();
+  }
+  if(typeof cmd.spindleMode === 'string'){
+    spindleState.mode = cmd.spindleMode.toUpperCase();
+  }
+  if(typeof cmd.rpm === 'number'){
+    spindleState.rpm = cmd.rpm;
+  }
+  if(typeof cmd.cssSpeed === 'number'){
+    spindleState.css = cmd.cssSpeed;
+  }else if(cmd.cssSpeed === null || cmd.cssSpeed === undefined){
+    spindleState.css = null;
+  }
+
+  statusText.textContent = `SPINDLE: ${spindleState.on?'ON':'OFF'} ${spindleState.direction} ${spindleState.rpm||0} (${spindleState.mode})`;
+  updateHUD();
+}
+
+function handleCoolantCommand(cmd){
+  if(typeof cmd.state === 'string'){
+    const s = cmd.state.toUpperCase();
+    coolantOn = (s === 'ON' || s === 'FLOOD' || s === 'MIST');
+  }
+  statusText.textContent = 'COOLANT: ' + (coolantOn ? 'ON' : 'OFF');
+  updateHUD();
+}
+
+function handleFeedModeCommand(cmd){
+  let m = (cmd.mode || cmd.feedMode || 'G94').toString().toUpperCase();
+  if(m !== 'G94' && m !== 'G95') m = 'G94';
+  feedModeState = m;
+  statusText.textContent = 'FEED MODE: '+feedModeState;
+  updateHUD();
+}
+
+function handleDwellCommand(cmd){
+  let durSec = 0;
+  if(typeof cmd.durationSec === 'number'){
+    durSec = cmd.durationSec;
+  }else if(typeof cmd.dwellMs === 'number'){
+    durSec = cmd.dwellMs / 1000;
+  }else if(typeof cmd.dwellSec === 'number'){
+    durSec = cmd.dwellSec;
+  }
+  dwellState.active = true;
+  dwellState.remaining = durSec;
+  dwellState.total = durSec;
+
+  currentMode = 'DWELL';
+  currentFeed = null;
+  statusText.textContent = `DWELL ${durSec.toFixed(3)} s`;
+  updateHUD();
+}
+
+function handleProgramStopCommand(cmd){
+  isPlaying = false;
+  btnPlayPause.textContent = 'Play';
+  const label = cmd && cmd.optional ? 'OPTIONAL STOP (M1)' : 'PROGRAM STOP (M0)';
+  statusText.textContent = label;
+  currentMode = 'IDLE';
+  currentFeed = null;
+  updateHUD();
+}
+
+/* ALARM command handler */
+function handleAlarmCommand(cmd){
+  const code = (cmd.code || cmd.alarm || 'ALARM').toString();
+  const msg  = (cmd.message || cmd.msg || '').toString();
+  const tag  = `ALARM ${code}${msg ? ': '+msg : ''}`;
+  alarmLog.push(tag);
+  updateAlarmOverlay();
+
+  // Drop a red marker near current tool position (or explicit machinePos)
+  const mp = (cmd.machinePos && typeof cmd.machinePos.X === 'number')
+    ? cmd.machinePos
+    : machinePos;
+  addMarkerToScene({machinePos: mp, color:0xff3333, radius:5});
+
+  statusText.textContent = tag;
+
+  // For now, alarms are visual/log only, no automatic pause.
+  startNextCommand();
+}
+
+/* CONTROL_MARKER handler */
+function handleControlMarkerCommand(cmd){
+  const label = (cmd.label || cmd.name || 'MARK').toString();
+  const note  = (cmd.note || cmd.message || '').toString();
+  const tag   = `MARKER ${label}${note ? ': '+note : ''}`;
+  controlMarkerLog.push(tag);
+  updateAlarmOverlay();
+
+  const mp = (cmd.machinePos && typeof cmd.machinePos.X === 'number')
+    ? cmd.machinePos
+    : machinePos;
+  const color = cmd.colorHex || 0xffc107;
+  addMarkerToScene({machinePos: mp, color:color, radius:4});
+
+  statusText.textContent = tag;
+  startNextCommand();
+}
+
+function handleMoveCommand(cmd){
+  const start = cmd.start || {X:machinePos.X, Y:machinePos.Y, Z:machinePos.Z};
+  const end   = cmd.end   || {X:machinePos.X, Y:machinePos.Y, Z:machinePos.Z};
+  const isRapid = !!cmd.isRapid;
+
+  // Allow MOVE to carry feedMode hint from interpreter without creating a separate command
+  if(cmd.feedMode){
+    const fm = cmd.feedMode.toString().toUpperCase();
+    if(fm === 'G94' || fm === 'G95'){
+      feedModeState = fm;
+    }
+  }
+
+  currentFeed = cmd.feed != null ? Number(cmd.feed) : null;
+  currentMode = isRapid ? 'RAPID' : 'FEED';
+
+  currentSegmentPoints = generateInterpolatedPoints(start, end, isRapid);
+  currentStepIndex = 0;
+  statSteps.textContent = 'Segment steps: '+currentSegmentPoints.length;
+
+  let limitViolation = false;
+  for(const p of currentSegmentPoints){
+    if(p.X < machineLimits.Xmin || p.X > machineLimits.Xmax ||
+       p.Y < machineLimits.Ymin || p.Y > machineLimits.Ymax ||
+       p.Z < machineLimits.Zmin || p.Z > machineLimits.Zmax){
+      limitViolation = true;
+      break;
+    }
+  }
+  cmd.limitViolation = limitViolation;
+  if(limitViolation){
+    limitWarnings.push({cmdIndex:currentCmdIndex});
+    statLimitWarn.textContent = 'Limit warns: '+limitWarnings.length;
+  }
+
+  const color = getSegmentColor(cmd, start, end, isRapid, limitViolation);
+  const geom = new THREE.BufferGeometry();
+  const verts = [];
+  for(const p of currentSegmentPoints){
+    const v = machineToWorld(p);
+    verts.push(v.x, v.y, v.z);
+  }
+  const posAttr = new THREE.Float32BufferAttribute(verts, 3);
+  geom.setAttribute('position', posAttr);
+  const mat = new THREE.LineBasicMaterial({color:color, linewidth:1});
+  const line = new THREE.Line(geom, mat);
+
+  const avgZ = ((start.Z || 0) + (end.Z || 0)) / 2;
+  const feedMmPerMin = isRapid
+    ? machineRates.rapidMmPerMin
+    : (cmd.feed != null ? Number(cmd.feed) : 0);
+
+  line.userData = {
+    toolNumber: activeToolNumber,
+    isRapid,
+    limitViolation,
+    feedMmPerMin,
+    avgZ
+  };
+  toolpathGroup.add(line);
+  toolpathGroup.visible = viewChannels.showToolpath;
+
+  if(currentSegmentPoints.length > 0){
+    machinePos = {...currentSegmentPoints[0]};
+    updateMachinePoseFromToolTip();
+    updateHUD();
+  }
+}
+
+function stepToolChangeAnimation(dt, speedFactor){
+  if(!toolChangeState.active) return false;
+
+  const totalDur = toolChangeState.durUp + toolChangeState.durSwap + toolChangeState.durDown;
+  toolChangeState.t += dt * speedFactor;
+  const t = toolChangeState.t;
+
+  const upDur = toolChangeState.durUp;
+  const swapDur = toolChangeState.durSwap;
+  const downDur = toolChangeState.durDown;
+
+  if(t < upDur){
+    const tt = t / upDur;
+    machinePos.X = toolChangeState.startPos.X + (toolChangeState.retractPos.X - toolChangeState.startPos.X)*tt;
+    machinePos.Y = toolChangeState.startPos.Y + (toolChangeState.retractPos.Y - toolChangeState.startPos.Y)*tt;
+    machinePos.Z = toolChangeState.startPos.Z + (toolChangeState.retractPos.Z - toolChangeState.startPos.Z)*tt;
+  }else if(t < upDur + swapDur){
+    machinePos = {...toolChangeState.retractPos};
+    if(toolChangeState.phase === 0){
+      const tNum = toolChangeState.targetToolNumber;
+      if(tNum != null && toolLibrary.has(tNum)){
+        currentTool = {...toolLibrary.get(tNum)};
+      }else{
+        currentTool = {...defaultToolSpecIn};
+        currentTool.toolNumber = tNum;
+      }
+      rebuildToolAssembly();
+      toolChangeState.phase = 1;
+    }
+  }else if(t < totalDur){
+    machinePos = {...toolChangeState.retractPos};
+  }else{
+    machinePos = {...toolChangeState.retractPos};
+    toolChangeState.active = false;
+    toolChangeState.phase = 0;
+    toolChangeState.t = 0;
+    statusText.textContent = 'TOOL CHANGE COMPLETE';
+    updateMachinePoseFromToolTip();
+    updateHUD();
+    startNextCommand();
+    return false;
+  }
+
+  updateMachinePoseFromToolTip();
+  updateHUD();
+  return toolChangeState.active;
+}
+
+function stepDwell(dt, speedFactor){
+  if(!dwellState.active) return;
+  const dtScaled = dt * speedFactor;
+  dwellState.remaining -= dtScaled;
+  if(dwellState.remaining <= 0){
+    dwellState.active = false;
+    currentMode = 'IDLE';
+    updateHUD();
+    startNextCommand();
+  }else{
+    updateHUD();
+  }
+}
+
+/* =====================
+   Camera presets
+   ===================== */
+
+function startCameraAnim(toPos, toTarget){
+  cameraAnim.active = true;
+  cameraAnim.t = 0;
+  cameraAnim.fromPos.copy(camera.position);
+  cameraAnim.fromTarget.copy(controls.target);
+  cameraAnim.toPos.copy(toPos);
+  cameraAnim.toTarget.copy(toTarget);
+}
+
+function applyCameraPreset(name){
+  const preset = cameraPresets[name];
+  if(!preset) return;
+
+  if(preset.dynamic && name === 'TOOL'){
+    const tipWorld = new THREE.Vector3(0, zAxisGroup.position.y, 0);
+    const offset = new THREE.Vector3(200, 150, 200);
+    const toPos = tipWorld.clone().add(offset);
+    const toTarget = tipWorld.clone();
+    startCameraAnim(toPos, toTarget);
+  }else{
+    const toPos = new THREE.Vector3().fromArray(preset.pos);
+    const toTarget = new THREE.Vector3().fromArray(preset.target);
+    startCameraAnim(toPos, toTarget);
+  }
+}
+
+/* =====================
+   Animation loop
+   ===================== */
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const speedFactor = parseFloat(speedSlider.value) || 1;
+
+  if(isPlaying){
+    if(toolChangeState.active){
+      stepToolChangeAnimation(dt, speedFactor);
+    } else if(dwellState.active){
+      stepDwell(dt, speedFactor);
+    } else if(currentSegmentPoints.length > 0){
+      const stepsPerSecond = 60 * speedFactor;
+      let stepsThisFrame = stepsPerSecond * dt;
+
+      while(stepsThisFrame > 0 && currentSegmentPoints.length > 0){
+        currentStepIndex++;
+        if(currentStepIndex >= currentSegmentPoints.length){
+          machinePos = {...currentSegmentPoints[currentSegmentPoints.length-1]};
+          currentSegmentPoints = [];
+          currentStepIndex = 0;
+          updateMachinePoseFromToolTip();
+          updateHUD();
+          startNextCommand();
+          break;
+        }else{
+          const p = currentSegmentPoints[currentStepIndex];
+          machinePos = {...p};
+          updateMachinePoseFromToolTip();
+          updateHUD();
+        }
+        stepsThisFrame -= 1;
+      }
+    } else {
+      startNextCommand();
+    }
+  }
+
+  // Spindle spin visual
+  if(spindleState.on && toolGroup){
+    const rpm = spindleState.rpm || 0;
+    const revPerSec = rpm / 60;
+    const anglePerSec = revPerSec * Math.PI * 2;
+    toolGroup.rotation.y += anglePerSec * dt;
+  }
+
+  if(cameraAnim.active){
+    cameraAnim.t += dt;
+    const tt = Math.min(1, cameraAnim.t / cameraAnim.dur);
+    const ease = tt*tt*(3-2*tt);
+    camera.position.lerpVectors(cameraAnim.fromPos, cameraAnim.toPos, ease);
+    const newTarget = new THREE.Vector3().lerpVectors(cameraAnim.fromTarget, cameraAnim.toTarget, ease);
+    controls.target.copy(newTarget);
+    controls.update();
+    if(tt >= 1){
+      cameraAnim.active = false;
+    }
+  }else{
+    controls.update();
+  }
+
+  const tGlobal = performance.now() * 0.001;
+
+  if(wcsMarkerMaterial){
+    wcsMarkerMaterial.dashOffset -= dt * 2.0;
+    wcsMarkerMaterial.opacity = 0.4 + 0.2 * Math.sin(tGlobal * 3.0);
+    wcsMarkerMaterial.needsUpdate = true;
+  }
+
+  if(machineLimitsHelper && machineLimitsHelper.material){
+    const s = 0.4 + 0.3*Math.sin(tGlobal*1.5);
+    const mat = machineLimitsHelper.material;
+    mat.color.setRGB(0.2, 0.35 + 0.3*s, 0.6 + 0.2*s);
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* =====================
+   UI handlers
+   ===================== */
+
+
+
+function syncMiniFromMain(){
+  if(!speedSliderMini || !speedLabelMini) return;
+  speedSliderMini.value = speedSlider.value;
+  speedLabelMini.textContent = speedLabel.textContent || (speedSlider.value+'x');
+}
+function syncMainFromMini(){
+  if(!speedSliderMini) return;
+  speedSlider.value = speedSliderMini.value;
+  speedSlider.dispatchEvent(new Event('input', { bubbles:true }));
+}
+function syncMiniPlayLabel(){
+  if(!btnMiniPlayPause) return;
+  btnMiniPlayPause.textContent = btnPlayPause.textContent || 'Play';
+}
+function setHudMinimized(min){
+  document.body.classList.toggle('hud-min', !!min);
+  if(btnToggleSidebar){
+    btnToggleSidebar.textContent = min ? 'Show HUD' : 'Hide HUD';
+  }
+  if(miniControls){
+    miniControls.setAttribute('aria-hidden', min ? 'false' : 'true');
+  }
+  // Resize renderer after layout changes
+  setTimeout(()=>onWindowResize(), 30);
+  setTimeout(()=>onWindowResize(), 120);
+}
+if(btnToggleSidebar){
+  btnToggleSidebar.addEventListener('click', ()=>{
+    const nowMin = !document.body.classList.contains('hud-min');
+    setHudMinimized(nowMin);
+  });
+}
+if(btnMiniPlayPause){
+  btnMiniPlayPause.addEventListener('click', ()=>{
+    btnPlayPause.click();
+    syncMiniPlayLabel();
+  });
+}
+if(btnMiniReset){
+  btnMiniReset.addEventListener('click', ()=>btnReset.click());
+}
+if(speedSliderMini){
+  speedSliderMini.addEventListener('input', ()=>{
+    speedLabelMini.textContent = speedSliderMini.value+'x';
+    syncMainFromMini();
+  });
+}
+// keep mini in sync when main changes
+speedSlider.addEventListener('input', ()=>{
+  speedLabel.textContent = speedSlider.value+'x';
+  syncMiniFromMain();
+});
+syncMiniFromMain();
+syncMiniPlayLabel();
+
+btnLoad.addEventListener('click', ()=>{
+  const text = commandsInput.value;
+  const parsed = parseCommandsFromText(text);
+  commands = parsed;
+  resetSimulation(true);
+
+  let moveCount = 0;
+  for(const c of commands){
+    if(c && c.type === 'MOVE') moveCount++;
+  }
+
+  statCmdCount.textContent = 'Commands: '+commands.length;
+  statMoveCount.textContent = 'MOVE cmds: '+moveCount;
+  statLimitWarn.textContent = 'Limit warns: 0';
+  limitWarnings = [];
+
+  computeProgramStats();
+  statusText.textContent = 'Loaded '+commands.length+' commands • Press PLAY';
+});
+
+btnPlayPause.addEventListener('click', ()=>{
+  if(commands.length === 0){
+    statusText.textContent = 'No commands loaded.';
+    return;
+  }
+  if(isPlaying){
+    isPlaying = false;
+    btnPlayPause.textContent = 'Play';
+    statusText.textContent = 'Paused at command '+currentCmdIndex;
+  }else{
+    isPlaying = true;
+    btnPlayPause.textContent = 'Pause';
+    statusText.textContent = 'Running...';
+    if(currentCmdIndex === -1 || (currentCmdIndex >= commands.length)){
+      currentCmdIndex = -1;
+      startNextCommand();
+    }
+  }
+});
+
+btnReset.addEventListener('click', ()=>{
+  resetSimulation(true);
+});
+btnApplyMachine.addEventListener('click', ()=>{
+  applyMachineConfigFromUI();
+  buildMachineGeometry();
+  rebuildToolAssembly();
+  buildGlobalEnvironment();
+  statusText.textContent = 'Machine config applied';
+});
+
+interpPresetSelect.addEventListener('change', ()=>{
+  const preset = interpPresets[interpPresetSelect.value] || interpPresets.NORMAL;
+  Object.assign(interpSettings, preset);
+  statusText.textContent = 'Interpolation preset: '+interpPresetSelect.value;
+});
+
+btnViewIso.addEventListener('click', ()=>applyCameraPreset('ISO'));
+btnViewTop.addEventListener('click', ()=>applyCameraPreset('TOP'));
+btnViewFront.addEventListener('click', ()=>applyCameraPreset('FRONT'));
+btnViewLeft.addEventListener('click', ()=>applyCameraPreset('LEFT'));
+btnViewTool.addEventListener('click', ()=>applyCameraPreset('TOOL'));
+
+/* Patchboard handlers */
+chkShowEnv.addEventListener('change', ()=>{
+  viewChannels.showEnv = chkShowEnv.checked;
+  if(globalEnvGroup) globalEnvGroup.visible = viewChannels.showEnv;
+});
+
+chkShowWCS.addEventListener('change', ()=>{
+  viewChannels.showWCS = chkShowWCS.checked;
+  if(wcsMarker) wcsMarker.visible = viewChannels.showWCS;
+});
+
+chkShowLimits.addEventListener('change', ()=>{
+  viewChannels.showLimits = chkShowLimits.checked;
+  if(machineLimitsHelper) machineLimitsHelper.visible = viewChannels.showLimits;
+});
+
+chkShowToolpath.addEventListener('change', ()=>{
+  viewChannels.showToolpath = chkShowToolpath.checked;
+  if(toolpathGroup) toolpathGroup.visible = viewChannels.showToolpath;
+});
+
+chkShowTable.addEventListener('change', ()=>{
+  viewChannels.showTable = chkShowTable.checked;
+  if(tableGroup) tableGroup.visible = viewChannels.showTable;
+});
+
+chkShowHead.addEventListener('change', ()=>{
+  viewChannels.showHead = chkShowHead.checked;
+  if(zAxisGroup) zAxisGroup.visible = viewChannels.showHead;
+});
+
+chkShowMachineZero.addEventListener('change', ()=>{
+  viewChannels.showMachineZero = chkShowMachineZero.checked;
+  if(machineZeroMarker) machineZeroMarker.visible = viewChannels.showMachineZero;
+});
+
+colorModeSelect.addEventListener('change', ()=>{
+  colorMode = colorModeSelect.value || 'TOOL';
+  recolorToolpath();
+  statusText.textContent = 'Color mode: '+colorMode+' channel';
+});
+
+/* =====================
+   Boot
+   ===================== */
+
+initThree();
+
+
+
+
+/* ============================================================
+   AUTO MIRROR + AUTO LOAD
+   - If #commandsText exists/changes => copy into #commandsInput
+   - Also auto-load whenever #commandsInput changes (typing or programmatic)
+   ============================================================ */
+(function autoMirrorAndLoad(){
+  const src  = document.getElementById('commandsText');
+  const dest = document.getElementById('commandsInput');
+  const btnLoad = document.getElementById('btnLoad');
+  if(!dest) return;
+
+  let t = null;
+  function scheduleLoad(){
+    if(!btnLoad) return;
+    if(t) clearTimeout(t);
+    t = setTimeout(()=>{ try{ btnLoad.click(); }catch(e){} }, 120);
+  }
+
+  function syncFromSrc(){
+    if(!src) return;
+    if(dest.value !== src.value) dest.value = src.value;
+    scheduleLoad();
+  }
+
+  // If a hidden source textarea exists, keep it as the authoritative mirror
+  if(src){
+    src.addEventListener('input', syncFromSrc);
+
+    // Programmatic updates: override .value setter only for src (covers src.value = "...")
+    try{
+      const d = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+      if(d && d.configurable){
+        Object.defineProperty(src, 'value', {
+          get(){ return d.get.call(this); },
+          set(v){ d.set.call(this, v); syncFromSrc(); }
+        });
+      }
+    }catch(e){ /* ignore */ }
+  }
+
+  // Also auto-load when commandsInput changes (covers paste/typing inside simulator)
+  dest.addEventListener('input', scheduleLoad);
+
+  // Programmatic updates to commandsInput: patch value setter
+  try{
+    const d2 = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    if(d2 && d2.configurable){
+      Object.defineProperty(dest, 'value', {
+        get(){ return d2.get.call(this); },
+        set(v){ d2.set.call(this, v); scheduleLoad(); }
+      });
+    }
+  }catch(e){ /* ignore */ }
+
+  // Initial: if src has content, mirror+load; else just autoload dest if non-empty
+  setTimeout(()=>{
+    if(src && src.value.trim()) syncFromSrc();
+    else if(dest.value.trim()) scheduleLoad();
+  }, 0);
+})();
+
+</script>
+</body>
+</html>
